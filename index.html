@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TCMB Günlük Net Döviz Pozisyonu & Rezervler</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8;
+      --good: #34d399; --bad: #f87171; --gold: #fbbf24; --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; padding: 20px 24px; }
+    .container { max-width: 1320px; margin: 0 auto; }
+
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 18px;
+    }
+    .head-left { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+    h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em; }
+    .nav-tabs { display: flex; gap: 6px; background: rgba(15, 23, 42, 0.7); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+    .nav-tabs a {
+      text-decoration: none; color: var(--muted); font-size: 0.84rem; font-weight: 600;
+      padding: 5px 12px; border-radius: 7px; transition: all 0.15s ease;
+    }
+    .nav-tabs a:hover { color: var(--text); }
+    .nav-tabs a.active { background: var(--accent); color: #0f172a; }
+
+    .badge {
+      background: rgba(56, 189, 248, 0.14); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35); padding: 6px 14px;
+      border-radius: 999px; font-size: 0.83rem; font-weight: 600;
+    }
+
+    .section-title {
+      font-size: 1.08rem; font-weight: 700; color: var(--text); margin: 6px 0 14px 0;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .section-divider {
+      border-top: 1px solid var(--border); padding-top: 22px; margin-top: 26px;
+    }
+    .date-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .date-pill {
+      font-size: 0.91rem; font-weight: 600; letter-spacing: 0.01em;
+      padding: 6px 15px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15); color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .date-pill span { color: #cbd5e1; font-weight: 500; margin-right: 5px; }
+    .date-pill strong { color: var(--accent); font-weight: 800; font-size: 0.95rem; }
+    .date-pill.weekly {
+      background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.40);
+    }
+    .date-pill.weekly strong { color: var(--gold); }
+    .tbl-unit { font-size: 0.75rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px;
+    }
+    .kpi-grid-3 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px;
+    }
+    @media (max-width: 900px) { .kpi-grid-3 { grid-template-columns: 1fr; } }
+    @media (max-width: 1080px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 720px)  { .kpi-grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px)  { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .kpi-title { font-size: 0.73rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 6px; min-height: 30px; display: flex; align-items: flex-start; gap: 4px; flex-wrap: wrap; }
+    .kpi-par { font-size: 0.66rem; font-weight: 500; text-transform: none; letter-spacing: 0.01em; color: #64748b; }
+    .kpi-main-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+    .kpi-val { font-size: 1.46rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .kpi-diff { font-size: 0.82rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 0.79rem; color: var(--muted); margin-top: 8px; }
+
+    .split-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .split-pill {
+      border-radius: 8px; padding: 7px 11px;
+      display: flex; flex-direction: column; gap: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .split-pill.gold { background: rgba(251, 191, 36, 0.10); border: 1px solid rgba(251, 191, 36, 0.28); }
+    .split-pill.fx   { background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.28); }
+    .split-lbl { font-size: 0.7rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .split-row { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+    .split-val { font-size: 1.0rem; font-weight: 700; }
+    .split-diff { font-size: 0.75rem; font-weight: 600; }
+
+    .pos { color: var(--good); }
+    .neg { color: var(--bad); }
+    .gold-txt { color: var(--gold); }
+    .fx-txt { color: var(--accent); }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px; margin-bottom: 18px;
+    }
+    .card-head {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 12px;
+    }
+    .card-title { font-size: 0.96rem; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    .btn-group button {
+      background: transparent; color: var(--muted); border: 1px solid var(--border);
+      padding: 4px 11px; border-radius: 6px; cursor: pointer; font-size: 0.82rem;
+    }
+    .btn-group button.active, .btn-group button:hover {
+      background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 600;
+    }
+
+    .chart-box-mid { position: relative; height: 280px; width: 100%; }
+    .chart-box-stack { position: relative; height: 350px; width: 100%; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1.3fr; gap: 18px; }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 9px 6px; text-align: right; border-bottom: 1px solid rgba(51, 65, 85, 0.55); }
+    td { white-space: nowrap; }
+    th {
+      font-size: 0.69rem; font-weight: 700; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.03em; background: rgba(15, 23, 42, 0.45); line-height: 1.25;
+      white-space: normal; vertical-align: middle;
+    }
+    th:first-child, td:first-child { text-align: left; font-weight: 600; color: #e2e8f0; white-space: nowrap; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.06); }
+    td.emph { font-weight: 700; color: var(--text); }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="head-left">
+      <h1>TCMB Döviz Pozisyonu & Rezervler</h1>
+</div>
+  </header>
+
+  <!-- ==================== 1. BOLUM: GUNLUK VERILER ==================== -->
+  <div class="section-title">
+    <span>Günlük Veriler — Analitik Bilanço & Net Döviz Pozisyonu</span>
+    <div class="date-pills" id="gunlukTarihRozetleri"></div>
+  </div>
+
+  <section class="kpi-grid" id="kpiGunlukAlani"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title"><span class="dot" style="background:var(--accent)"></span>Son 7 İş Günü — Net Döviz Pozisyonu, Günlük Değişim ve Altın Fiyat Etkisi <span class="tbl-unit">(Milyon USD)</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tarih</th>
+            <th>Brüt Rezerv</th>
+            <th>Tüm Swaplar Hariç<br/>Net Pozisyon</th>
+            <th>Günlük Değişim</th>
+            <th>Altın Fiyat Etkisi</th>
+            <th>Yurt Dışı Swap Dahil<br/>Net Pozisyon</th>
+            <th>Tüm Swaplar Dahil<br/>Net Pozisyon</th>
+          </tr>
+        </thead>
+        <tbody id="tabloGunluk"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="two-col">
+    <section class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:var(--gold)"></span>Son 7 Gün — Günlük Değişim Ayrışması (Birikimli Sütun)</div>
+      </div>
+      <div class="chart-box-mid"><canvas id="chart7GunEtki"></canvas></div>
+    </section>
+
+    <section class="card" style="margin-bottom:0">
+      <div class="card-head">
+        <div class="card-title"><span class="dot" style="background:var(--accent)"></span>Son 1 Yılın Günlük Net Döviz Pozisyonu Seyri (Mln $)</div>
+        <div class="btn-group" id="gunlukAralikButonlar">
+          <button data-gun="22">1A</button>
+          <button data-gun="66">3A</button>
+          <button data-gun="132">6A</button>
+          <button data-gun="0" class="active">1Y</button>
+        </div>
+      </div>
+      <div class="chart-box-mid"><canvas id="chartGunluk1Y"></canvas></div>
+    </section>
+  </div>
+
+  <!-- ==================== 2. BOLUM: HAFTALIK VERILER ==================== -->
+  <div class="section-title section-divider">
+    <span>Haftalık Veriler — Brüt Rezervler & IMF 2002 Stand-By Net Rezerv</span>
+    <div class="date-pills" id="haftalikTarihRozeti"></div>
+  </div>
+
+  <section class="kpi-grid-3" id="kpiHaftalikAlani"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title"><span class="dot" style="background:var(--good)"></span>Son 8 Hafta — Brüt ve Net Rezervler <span class="tbl-unit">(Milyon USD)</span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tarih</th>
+            <th>Brüt Altın</th>
+            <th>Brüt Döviz</th>
+            <th>Brüt Toplam</th>
+            <th>Brüt Değişim</th>
+            <th>Net Altın</th>
+            <th>Net Döviz</th>
+            <th>Net Toplam</th>
+            <th>Swap Hariç<br/>Net Rezerv</th>
+          </tr>
+        </thead>
+        <tbody id="tabloHaftalik"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title"><span class="dot" style="background:var(--gold)"></span>Son 5 Yılın Haftalık Brüt Rezervleri — Altın + Döviz Birikimli Sütun & Toplam (Mln $)</div>
+      <div class="btn-group" id="haftalikAralikButonlar">
+        <button data-hafta="52">1Y</button>
+        <button data-hafta="156">3Y</button>
+        <button data-hafta="0" class="active">5Y</button>
+      </div>
+    </div>
+    <div class="chart-box-stack"><canvas id="chartHaftalik5Y"></canvas></div>
+  </section>
+</div>
+
+<script>
+const fmtMln = (v, d = 0) =>
+  (v === null || v === undefined || Number.isNaN(v))
+    ? '-'
+    : Number(v).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+const fmtSigned = (v, d = 0) => {
+  if (v === null || v === undefined || Number.isNaN(v)) return '-';
+  const s = v > 0 ? '+' : '';
+  return s + fmtMln(v, d);
+};
+
+const clsSigned = (v) => (v === null || v === undefined || Number.isNaN(v)) ? '' : (v > 0 ? 'pos' : (v < 0 ? 'neg' : ''));
+
+const fmtTarihTr = (iso) => {
+  if (!iso) return '-';
+  const p = iso.split('-');
+  const aylar = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+  if (p.length === 2) return `${aylar[Number(p[1]) - 1]} ${p[0]}`;
+  const [y, m, d] = p;
+  return `${Number(d)} ${aylar[Number(m) - 1]} ${y}`;
+};
+
+let gunluk1Y = [], haftalik5Y = [];
+let c1Y = null, c5Y = null;
+
+const sifirCizgisiPlugin = {
+  id: 'sifirCizgisi',
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea, scales: { y } } = chart;
+    if (!chartArea || !y) return;
+    const y0 = y.getPixelForValue(0);
+    if (y0 < chartArea.top || y0 > chartArea.bottom) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(chartArea.left, y0);
+    ctx.lineTo(chartArea.right, y0);
+    ctx.strokeStyle = 'rgba(248, 113, 113, 0.90)';
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
+function cizGunluk1Y(gunLimit) {
+  const veri = gunLimit > 0 ? gunluk1Y.slice(-gunLimit) : gunluk1Y;
+  if (c1Y) c1Y.destroy();
+  c1Y = new Chart(document.getElementById('chartGunluk1Y'), {
+    type: 'line',
+    plugins: [sifirCizgisiPlugin],
+    data: {
+      labels: veri.map(x => x.t),
+      datasets: [
+        {
+          label: 'Tüm Swaplar Hariç',
+          data: veri.map(x => x.net_yd_haric),
+          borderColor: '#fbbf24',
+          borderWidth: 2.2,
+          pointRadius: 0
+        },
+        {
+          label: 'Yurt Dışı Swap Dahil',
+          data: veri.map(x => x.net),
+          borderColor: '#38bdf8',
+          borderWidth: 2.0,
+          pointRadius: 0
+        },
+        {
+          label: 'Tüm Swaplar Dahil',
+          data: veri.map(x => x.swap_dahil),
+          borderColor: '#a78bfa',
+          borderDash: [4, 3],
+          borderWidth: 1.7,
+          pointRadius: 0
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#cbd5e1', boxWidth: 13 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmtMln(ctx.parsed.y, 0)} Mln $` } }
+      },
+      scales: {
+        x: { ticks: { color: '#94a3b8', maxTicksLimit: 9 }, grid: { color: 'rgba(51,65,85,0.35)' } },
+        y: { ticks: { color: '#94a3b8', callback: v => fmtMln(v, 0) }, grid: { color: 'rgba(51,65,85,0.35)' } }
+      }
+    }
+  });
+}
+
+function cizHaftalik5Y(haftaLimit) {
+  const veri = haftaLimit > 0 ? haftalik5Y.slice(-haftaLimit) : haftalik5Y;
+  if (c5Y) c5Y.destroy();
+  c5Y = new Chart(document.getElementById('chartHaftalik5Y'), {
+    type: 'bar',
+    data: {
+      labels: veri.map(x => x.t),
+      datasets: [
+        {
+          label: 'Brüt Altın Rezervi (Mln $)',
+          data: veri.map(x => x.altin),
+          backgroundColor: 'rgba(251, 191, 36, 0.86)',
+          borderWidth: 0,
+          stack: 'brut',
+          order: 2,
+          barPercentage: 0.96,
+          categoryPercentage: 0.94
+        },
+        {
+          label: 'Brüt Döviz Rezervi (Mln $)',
+          data: veri.map(x => x.doviz),
+          backgroundColor: 'rgba(56, 189, 248, 0.82)',
+          borderWidth: 0,
+          stack: 'brut',
+          order: 2,
+          barPercentage: 0.96,
+          categoryPercentage: 0.94
+        },
+        {
+          type: 'line',
+          label: 'Toplam Brüt Rezerv (Mln $)',
+          data: veri.map(x => x.toplam),
+          borderColor: '#f8fafc',
+          borderWidth: 1.8,
+          pointRadius: 0,
+          stack: 'toplam',
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#cbd5e1', boxWidth: 14 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmtMln(ctx.parsed.y, 0)} Mln $` } }
+      },
+      scales: {
+        x: { stacked: true, ticks: { color: '#94a3b8', maxTicksLimit: 12 }, grid: { display: false } },
+        y: { stacked: true, ticks: { color: '#94a3b8', callback: v => fmtMln(v, 0) }, grid: { color: 'rgba(51,65,85,0.35)' } }
+      }
+    }
+  });
+}
+
+async function baslat() {
+  const veri = await fetch(`./web_data/tcmb_pozisyon.json?v=${Date.now()}`, { cache: 'no-store' }).then(r => r.json());
+  const m = veri.meta;
+  const g7 = veri.gunluk_son_7;
+  const h8 = veri.haftalik_son_8;
+  gunluk1Y = veri.gunluk_1y;
+  haftalik5Y = veri.haftalik_5y;
+
+  const sonG = g7[g7.length - 1];
+  const sonH = h8[h8.length - 1];
+  const sonStb = [...h8].reverse().find(x => x.standby_net_rezerv_mln !== null) || sonH;
+
+  document.getElementById('gunlukTarihRozetleri').innerHTML = `
+    <div class="date-pill"><span>Günlük Bilanço:</span><strong>${fmtTarihTr(m.son_gunluk_tarih)}</strong></div>
+    <div class="date-pill weekly"><span>Haftalık Rezerv:</span><strong>${fmtTarihTr(m.son_haftalik_tarih)}</strong></div>
+    <div class="date-pill weekly"><span>Yurt Dışı Swap:</span><strong>${fmtTarihTr(m.yurtdisi_swap_tarih)}</strong></div>
+  `;
+  document.getElementById('haftalikTarihRozeti').innerHTML = `
+    <div class="date-pill weekly"><strong>${fmtTarihTr(m.son_haftalik_tarih)}</strong></div>
+  `;
+
+  const toplamSwap = (sonG.yurtici_swap_net_mln || 0) + (sonG.yurtdisi_swap_mln || 0);
+
+  // 1) GUNLUK 4 KART (Tamami Analitik Bilanco)
+  document.getElementById('kpiGunlukAlani').innerHTML = `
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Brüt Rezerv</div>
+        <div class="kpi-main-row">
+          <div class="kpi-val">${fmtMln(sonG.dis_varlik_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonG.dis_varlik_deg_mln)}">${fmtSigned(sonG.dis_varlik_deg_mln, 0)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Net Döviz Pozisyonu <span class="kpi-par">(Tüm Swaplar Hariç)</span></div>
+        <div class="kpi-main-row">
+          <div class="kpi-val">${fmtMln(sonG.net_pozisyon_tum_swap_haric_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonG.gunluk_deg_tum_swap_haric_mln)}">${fmtSigned(sonG.gunluk_deg_tum_swap_haric_mln, 0)}</div>
+        </div>
+      </div>
+      <div class="kpi-sub">Toplam Swap (Yurt İçi + Yurt Dışı): ${fmtMln(toplamSwap, 0)} Mln $</div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Yurt Dışı Swap Dahil Net Döviz Pozisyonu</div>
+        <div class="kpi-main-row">
+          <div class="kpi-val">${fmtMln(sonG.net_doviz_pozisyonu_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonG.gunluk_degisim_mln)}">${fmtSigned(sonG.gunluk_degisim_mln, 0)}</div>
+        </div>
+      </div>
+      <div class="kpi-sub">Yurt Dışı Swap (${m.yurtdisi_swap_tarih || '-'}): ${fmtMln(sonG.yurtdisi_swap_mln, 0)} Mln $</div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Tüm Swaplar Dahil Net Döviz Pozisyonu</div>
+        <div class="kpi-main-row">
+          <div class="kpi-val">${fmtMln(sonG.net_swap_dahil_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonG.net_swap_dahil_deg_mln)}">${fmtSigned(sonG.net_swap_dahil_deg_mln, 0)}</div>
+        </div>
+      </div>
+      <div class="kpi-sub">Yurt İçi Swap: ${fmtMln(sonG.yurtici_swap_net_mln, 0)} Mln $</div>
+    </div>
+  `;
+
+  // 2) HAFTALIK 2 KART (Brut + Stand-By Net Rezerv, Altin/Doviz kirilimli)
+  document.getElementById('kpiHaftalikAlani').innerHTML = `
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Brüt Rezerv</div>
+        <div class="kpi-main-row">
+          <div class="kpi-val">${fmtMln(sonH.brut_toplam_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonH.brut_degisim_mln)}">${fmtSigned(sonH.brut_degisim_mln, 0)}</div>
+        </div>
+      </div>
+      <div class="split-pills">
+        <div class="split-pill gold">
+          <span class="split-lbl">Altın</span>
+          <div class="split-row">
+            <span class="split-val gold-txt">${fmtMln(sonH.brut_altin_mln, 0)}</span>
+            <span class="split-diff ${clsSigned(sonH.brut_altin_deg_mln)}">${fmtSigned(sonH.brut_altin_deg_mln, 0)}</span>
+          </div>
+        </div>
+        <div class="split-pill fx">
+          <span class="split-lbl">Döviz</span>
+          <div class="split-row">
+            <span class="split-val fx-txt">${fmtMln(sonH.brut_doviz_mln, 0)}</span>
+            <span class="split-diff ${clsSigned(sonH.brut_doviz_deg_mln)}">${fmtSigned(sonH.brut_doviz_deg_mln, 0)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Net Rezerv <span class="kpi-par">(IMF Stand-By)</span></div>
+        <div class="kpi-main-row">
+          <div class="kpi-val">${fmtMln(sonStb.standby_net_rezerv_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonStb.standby_net_deg_mln)}">${fmtSigned(sonStb.standby_net_deg_mln, 0)}</div>
+        </div>
+      </div>
+      <div class="split-pills">
+        <div class="split-pill gold">
+          <span class="split-lbl">Net Altın</span>
+          <div class="split-row">
+            <span class="split-val gold-txt">${fmtMln(sonStb.net_altin_standby_mln, 0)}</span>
+            <span class="split-diff ${clsSigned(sonStb.net_altin_standby_deg_mln)}">${fmtSigned(sonStb.net_altin_standby_deg_mln, 0)}</span>
+          </div>
+        </div>
+        <div class="split-pill fx">
+          <span class="split-lbl">Net Döviz</span>
+          <div class="split-row">
+            <span class="split-val fx-txt">${fmtMln(sonStb.standby_net_doviz_mln, 0)}</span>
+            <span class="split-diff ${clsSigned(sonStb.standby_net_doviz_deg_mln)}">${fmtSigned(sonStb.standby_net_doviz_deg_mln, 0)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div>
+        <div class="kpi-title">Swap Hariç Net Rezerv</div>
+        <div class="kpi-main-row">
+          <div class="kpi-val ${clsSigned(sonStb.swap_haric_net_rezerv_mln)}">${fmtMln(sonStb.swap_haric_net_rezerv_mln, 0)} <span style="font-size:0.82rem;color:var(--muted)">Mln $</span></div>
+          <div class="kpi-diff ${clsSigned(sonStb.swap_haric_net_rezerv_deg_mln)}">${fmtSigned(sonStb.swap_haric_net_rezerv_deg_mln, 0)}</div>
+        </div>
+      </div>
+      <div class="kpi-sub">Toplam Swap Hacmi: ${fmtMln(sonStb.haftalik_toplam_swap_mln, 0)} Mln $</div>
+    </div>
+  `;
+
+  // Gunluk 7 gun tablosu (en yeni ustte, kartlarla birebir ayni sirada)
+  document.getElementById('tabloGunluk').innerHTML = [...g7].reverse().map(r => `
+    <tr>
+      <td>${r.tarih}</td>
+      <td class="emph">${fmtMln(r.dis_varlik_mln, 0)}</td>
+      <td class="emph">${fmtMln(r.net_pozisyon_tum_swap_haric_mln, 0)}</td>
+      <td class="emph ${clsSigned(r.gunluk_deg_tum_swap_haric_mln)}">${fmtSigned(r.gunluk_deg_tum_swap_haric_mln, 0)}</td>
+      <td class="emph ${clsSigned(r.altin_etkisi_mln)}">${fmtSigned(r.altin_etkisi_mln, 0)}</td>
+      <td>${fmtMln(r.net_doviz_pozisyonu_mln, 0)}</td>
+      <td>${fmtMln(r.net_swap_dahil_mln, 0)}</td>
+    </tr>
+  `).join('');
+
+  // Haftalik 8 hafta tablosu (en yeni ustte)
+  document.getElementById('tabloHaftalik').innerHTML = [...h8].reverse().map(r => `
+    <tr>
+      <td>${r.tarih}</td>
+      <td class="gold-txt">${fmtMln(r.brut_altin_mln, 0)}</td>
+      <td class="fx-txt">${fmtMln(r.brut_doviz_mln, 0)}</td>
+      <td class="emph">${fmtMln(r.brut_toplam_mln, 0)}</td>
+      <td class="${clsSigned(r.brut_degisim_mln)}">${fmtSigned(r.brut_degisim_mln, 0)}</td>
+      <td class="gold-txt">${fmtMln(r.net_altin_standby_mln, 0)}</td>
+      <td class="fx-txt">${fmtMln(r.standby_net_doviz_mln, 0)}</td>
+      <td class="emph">${fmtMln(r.standby_net_rezerv_mln, 0)}</td>
+      <td class="emph ${clsSigned(r.swap_haric_net_rezerv_mln)}">${fmtMln(r.swap_haric_net_rezerv_mln, 0)}</td>
+    </tr>
+  `).join('');
+
+  // 7 gunluk degisim ayrisimi (birikimli sutun)
+  new Chart(document.getElementById('chart7GunEtki'), {
+    type: 'bar',
+    data: {
+      labels: g7.map(x => x.tarih.slice(5)),
+      datasets: [
+        {
+          label: 'Altın Fiyat Etkisi (Mln $)',
+          data: g7.map(x => x.altin_etkisi_mln),
+          backgroundColor: 'rgba(251, 191, 36, 0.86)',
+          stack: 'degisim',
+          order: 2,
+          borderRadius: 3
+        },
+        {
+          label: 'Altın Hariç Akım (Mln $)',
+          data: g7.map(x => x.altin_haric_tum_swap_deg_mln),
+          backgroundColor: 'rgba(56, 189, 248, 0.80)',
+          stack: 'degisim',
+          order: 2,
+          borderRadius: 3
+        },
+        {
+          type: 'line',
+          label: 'Toplam Günlük Değişim (Mln $)',
+          data: g7.map(x => x.gunluk_deg_tum_swap_haric_mln),
+          borderColor: '#f8fafc',
+          backgroundColor: '#f8fafc',
+          borderWidth: 2,
+          pointRadius: 3.5,
+          stack: 'toplam_deg',
+          order: 1
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#cbd5e1', boxWidth: 12 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmtSigned(ctx.parsed.y, 0)} Mln $` } }
+      },
+      scales: {
+        x: { stacked: true, ticks: { color: '#94a3b8' }, grid: { display: false } },
+        y: { stacked: true, ticks: { color: '#94a3b8', callback: v => fmtMln(v, 0) }, grid: { color: 'rgba(51,65,85,0.35)' } }
+      }
+    }
+  });
+
+  cizGunluk1Y(0);
+  cizHaftalik5Y(0);
+}
+
+document.querySelectorAll('#gunlukAralikButonlar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#gunlukAralikButonlar button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cizGunluk1Y(Number(btn.dataset.gun));
+  });
+});
+
+document.querySelectorAll('#haftalikAralikButonlar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#haftalikAralikButonlar button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    cizHaftalik5Y(Number(btn.dataset.hafta));
+  });
+});
+
+baslat().catch(err => console.error(err));
+</script>
+<!-- sync: 1798112767 -->
+</body>
+</html>
